@@ -1,4 +1,4 @@
-# CDSS — Clinical Decision Support System
+# CDSS - Clinical Decision Support System
 
 Sistem de suport pentru decizia clinică bazat pe rețele neuronale convoluționale compacte pentru clasificarea leziunilor cutanate (melanom benign/malignant).
 
