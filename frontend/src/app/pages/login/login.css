@@ -1,0 +1,9 @@
+.tab-active {
+  color: #292524;
+  border-bottom: 2px solid #292524;
+}
+
+.tab-inactive {
+  color: #a8a29e;
+  border-bottom: 2px solid transparent;
+}

@@ -1,0 +1,207 @@
+<div class="max-w-3xl mx-auto p-6">
+
+  <a [routerLink]="['/pacient', pacientId()]" class="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-amber-700 transition-colors">
+    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+    </svg>
+    Înapoi la pacient
+  </a>
+  <h1 class="text-2xl font-semibold text-stone-800 mt-2 mb-8">Investigație nouă</h1>
+
+  @if (!rezultat()) {
+
+    <!-- Formular -->
+    <div class="bg-white rounded-2xl border border-amber-100 p-6 space-y-6 mb-6">
+
+      <!-- Tip analiză -->
+      <div>
+        <label class="block text-sm text-stone-600 mb-1">Tip investigație</label>
+        <select
+          [value]="tipAnaliza()"
+          (change)="onTipAnalizaChange(asString($event))"
+          class="w-full px-3 py-2 rounded-lg border border-stone-200 focus:outline-none focus:border-amber-400 text-sm bg-white"
+        >
+          @for (c of conditions; track c.value) {
+            <option [value]="c.value">{{ c.label }}</option>
+          }
+        </select>
+      </div>
+
+      <!-- Model -->
+      <div>
+        <label class="block text-sm text-stone-600 mb-1">Model AI</label>
+        @if (filteredModels().length > 0) {
+          <select
+            [value]="selectedModel()"
+            (change)="selectedModel.set(asString($event))"
+            class="w-full px-3 py-2 rounded-lg border border-stone-200 focus:outline-none focus:border-amber-400 text-sm bg-white"
+          >
+            @for (m of filteredModels(); track m.key) {
+              <option [value]="m.key">{{ m.display_name }}</option>
+            }
+          </select>
+          @if (selectedModelInfo()) {
+            <p class="text-xs text-stone-400 mt-1">
+              {{ selectedModelInfo()!.description }}
+              · {{ selectedModelInfo()!.params_k }}k parametri
+              · ~{{ (selectedModelInfo()!.accuracy * 100).toFixed(0) }}% acuratețe
+            </p>
+          }
+        } @else {
+          <p class="text-sm text-stone-400">Se încarcă modelele...</p>
+        }
+
+      </div>
+
+      <!-- Threshold -->
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <label class="text-sm text-stone-600">Threshold (prag de decizie)</label>
+          <span class="text-sm font-medium text-stone-800">{{ threshold() }}</span>
+        </div>
+        <input
+          type="range"
+          min="0.1"
+          max="0.9"
+          step="0.05"
+          [value]="threshold()"
+          (input)="threshold.set(asNumber($event))"
+          class="w-full accent-amber-700"
+        />
+        <p class="text-xs text-stone-400 mt-1">
+          Prag mai mic = prinde mai multe cazuri suspecte, dar mai multe alarme false.
+        </p>
+      </div>
+
+      <!-- Upload imagine -->
+      <div>
+        <label class="block text-sm text-stone-600 mb-1">Imagine afecțiune:</label>
+        <div
+          class="border-2 border-dashed border-stone-200 rounded-xl p-8 text-center hover:border-amber-300 transition-colors cursor-pointer"
+          (click)="fileInput.click()"
+          (dragover)="onDragOver($event)"
+          (drop)="onDrop($event)"
+        >
+          @if (previewUrl()) {
+            <img [src]="previewUrl()" alt="Preview" class="max-h-48 mx-auto rounded-lg mb-3" />
+            <p class="text-sm text-stone-500">{{ selectedFile()?.name }}</p>
+          } @else {
+            <p class="text-stone-400">Click sau trage imaginea aici</p>
+            <p class="text-xs text-stone-300 mt-1">JPG sau PNG</p>
+          }
+        </div>
+        <input
+          #fileInput
+          type="file"
+          accept="image/jpeg,image/png"
+          (change)="onFileSelected($event)"
+          class="hidden"
+        />
+      </div>
+
+      <!-- Eroare -->
+      @if (error()) {
+        <p class="text-sm text-red-500">{{ error() }}</p>
+      }
+
+      <!-- Buton analiză -->
+      <button
+        (click)="onAnalizeaza()"
+        [disabled]="loading() || !selectedFile()"
+        class="w-full py-3 bg-stone-800 text-white text-sm font-medium rounded-lg hover:bg-stone-700 transition-colors disabled:opacity-50 cursor-pointer"
+      >
+        @if (loading()) {
+          Se analizează...
+        } @else {
+          Analizează
+        }
+      </button>
+    </div>
+
+  } @else {
+
+    <!-- Rezultat -->
+    <div class="bg-white rounded-2xl border border-amber-100 p-6">
+
+      <!-- Rezultat principal -->
+      <div class="text-center mb-6">
+        <div
+          [class]="isSuspect(rezultat()!.rezultat_ai)
+            ? 'inline-block px-4 py-2 rounded-full bg-red-50 text-red-600 text-lg font-semibold mb-2'
+            : 'inline-block px-4 py-2 rounded-full bg-green-50 text-green-600 text-lg font-semibold mb-2'"
+        >
+          {{ getResultatLabel(rezultat()!.rezultat_ai) }}
+        </div>
+        <p class="text-3xl font-semibold text-stone-800">
+          {{ (rezultat()!.confidence * 100).toFixed(0) }}% încredere
+        </p>
+      </div>
+
+      <!-- Preview imagine -->
+      @if (previewUrl()) {
+        <img [src]="previewUrl()" alt="Imagine analizată" class="max-h-64 mx-auto rounded-xl mb-6" />
+      }
+
+      <!-- Metadate tehnice -->
+      <details class="mb-6">
+        <summary class="text-sm text-stone-400 cursor-pointer hover:text-stone-600">
+          Detalii tehnice
+        </summary>
+        <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
+          <div class="bg-stone-50 rounded-lg p-3">
+            <p class="text-stone-400 text-xs">Model</p>
+            <p class="text-stone-700 font-medium">{{ rezultat()!.model_folosit }}</p>
+          </div>
+          <div class="bg-stone-50 rounded-lg p-3">
+            <p class="text-stone-400 text-xs">Threshold</p>
+            <p class="text-stone-700 font-medium">{{ rezultat()!.threshold }}</p>
+          </div>
+          <div class="bg-stone-50 rounded-lg p-3">
+            <p class="text-stone-400 text-xs">Timp inferență</p>
+            <p class="text-stone-700 font-medium">{{ rezultat()!.inference_time_ms }} ms</p>
+          </div>
+          <div class="bg-stone-50 rounded-lg p-3">
+            <p class="text-stone-400 text-xs">Prob. clasă pozitivă</p>
+            <p class="text-stone-700 font-medium">{{ (getProbPos(rezultat()!) * 100).toFixed(1) }}%</p>
+          </div>
+        </div>
+      </details>
+
+      <!-- Notă doctor -->
+      <div class="mb-6">
+        <label class="block text-sm text-stone-600 mb-1 px-1">Notă doctor (opțional)</label>
+        <textarea
+          [value]="notaDoctor()"
+          (input)="notaDoctor.set(asTextarea($event))"
+          rows="3"
+          class="w-full px-3 py-2 rounded-lg border border-stone-200 focus:outline-none focus:border-amber-400 text-sm resize-none"
+          placeholder="Observații clinice..."
+        ></textarea>
+      </div>
+
+      <!-- Disclaimer -->
+      <p class="text-xs text-amber-600/70 italic mb-6">
+        Acest rezultat este generat automat de un algoritm de inteligență artificială și nu constituie un diagnostic medical.
+        Rezultatul trebuie interpretat de un medic specialist.
+      </p>
+
+      <!-- Acțiuni -->
+      <div class="flex gap-3">
+        <button
+          (click)="saveNota()"
+          class="flex-1 py-2.5 bg-stone-800 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors cursor-pointer"
+        >
+          Salvează nota
+        </button>
+        <a
+          [routerLink]="['/pacient', pacientId()]"
+          class="flex-1 py-2.5 border border-stone-200 text-stone-600 text-sm text-center rounded-lg hover:bg-stone-50 transition-colors"
+        >
+          Înapoi la pacient
+        </a>
+      </div>
+    </div>
+
+  }
+
+</div>

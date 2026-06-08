@@ -1,0 +1,215 @@
+<div class="max-w-5xl mx-auto p-6">
+
+  <div class="flex items-center justify-between mb-8">
+    <div>
+      <h1 class="text-2xl font-semibold text-stone-800">Dashboard</h1>
+      <p class="text-sm text-stone-500 mt-1">Bine ai venit, {{ medicNume() }}</p>
+    </div>
+    <button
+      (click)="showAddModal.set(true)"
+      class="px-4 py-2 bg-stone-800 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors cursor-pointer"
+    >
+      + Pacient nou
+    </button>
+  </div>
+
+  <!-- Statistici -->
+  @if (dashboard()) {
+    <div class="grid grid-cols-2 gap-4 mb-8">
+      <div class="bg-white rounded-xl border border-amber-200 p-5">
+        <p class="text-sm text-stone-400">Total pacienți</p>
+        <p class="text-3xl font-semibold text-stone-800 mt-1">{{ dashboard()!.total_pacienti }}</p>
+      </div>
+      <div class="bg-white rounded-xl border border-amber-200 p-5">
+        <p class="text-sm text-stone-400">Total investigații</p>
+        <p class="text-3xl font-semibold text-stone-800 mt-1">{{ dashboard()!.total_investigatii }}</p>
+      </div>
+    </div>
+  }
+
+  <!-- Căutare -->
+  <div class="mb-6">
+    <input
+      type="text"
+      placeholder="Caută pacient după nume..."
+      [value]="searchTerm()"
+      (input)="onSearch($event)"
+      class="w-full px-4 py-2.5 rounded-lg border border-stone-200 focus:outline-none focus:border-amber-400 text-sm"
+    />
+  </div>
+
+  <!-- Lista pacienți -->
+  @if (loading()) {
+    <p class="text-sm text-stone-400 text-center py-8">Se încarcă...</p>
+  } @else if (pacienti().length === 0) {
+    <div class="text-center py-12">
+      <p class="text-stone-400">Niciun pacient găsit.</p>
+      <p class="text-sm text-stone-300 mt-1">Adaugă primul pacient folosind butonul de sus.</p>
+    </div>
+  } @else {
+    <div class="space-y-3">
+      @for (p of pacienti(); track p.id) {
+        <div class="bg-white rounded-xl border border-amber-200 p-4 hover:border-amber-300 transition-colors">
+          <div class="flex items-center justify-between">
+            <a [routerLink]="['/pacient', p.id]" class="flex-1">
+              <p class="font-medium text-stone-800">{{ p.nume }} {{ p.prenume }}</p>
+              <p class="text-sm text-stone-400 mt-0.5">
+                @if (p.sex && p.varsta !== null) {
+                  {{ p.sex === 'M' ? 'Masculin' : 'Feminin' }}, {{ p.varsta }} ani
+                }
+                @if (p.cnp) {
+                  <span class="mx-1 text-stone-400 text-base">·</span> CNP: {{ p.cnp }}
+                }
+              </p>
+            </a>
+            <div class="flex items-center gap-3">
+              @if (p.ultima_investigatie; as inv) {
+                <div class="text-right mr-3">
+                  <span
+                    [class]="inv.rezultat_ai === 'malignant'
+                      ? 'text-xs px-2 py-1 rounded-full bg-red-50 text-red-600'
+                      : 'text-xs px-2 py-1 rounded-full bg-green-50 text-green-600'"
+                  >
+                    {{ inv.rezultat_ai === 'malignant' ? 'Malignant' : 'Benign' }}
+                  </span>
+                  <p class="text-xs text-stone-300 mt-1">{{ inv.created_at | date:'dd.MM.yyyy' }}</p>
+                </div>
+              }
+              <button
+                (click)="openEditModal(p)"
+                class="p-2 text-stone-600 hover:text-stone-600 rounded-lg transition-colors cursor-pointer border border-stone-200 hover:border-stone-500"
+              >
+                Edit
+              </button>
+              <button
+                (click)="openDeleteConfirm(p)"
+                class="p-2 text-stone-500 hover:text-amber-700 rounded-lg transition-colors cursor-pointer border border-stone-200 hover:border-amber-700"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+      </div>
+  }
+
+  <!-- Modal Pacient Nou -->
+  @if (showAddModal()) {
+    <div class="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
+      <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-lg">
+        <h2 class="text-lg font-semibold text-stone-800 mb-4">Pacient nou</h2>
+
+        <form [formGroup]="addForm" (ngSubmit)="onAddPacient()">
+          <div class="mb-4">
+            <label class="block text-sm text-stone-600 mb-1">Nume</label>
+            <input formControlName="nume" type="text"
+              class="w-full px-3 py-2 rounded-lg border border-stone-200 focus:outline-none focus:border-amber-400 text-sm"
+            />
+          </div>
+          <div class="mb-4">
+            <label class="block text-sm text-stone-600 mb-1">Prenume</label>
+            <input formControlName="prenume" type="text"
+              class="w-full px-3 py-2 rounded-lg border border-stone-200 focus:outline-none focus:border-amber-400 text-sm"
+            />
+          </div>
+          <div class="mb-6">
+            <label class="block text-sm text-stone-600 mb-1">CNP</label>
+            <input formControlName="cnp" type="text" maxlength="13"
+              class="w-full px-3 py-2 rounded-lg border border-stone-200 focus:outline-none focus:border-amber-400 text-sm"
+            />
+          </div>
+
+          @if (addError()) {
+            <p class="text-sm text-red-500 mb-4">{{ addError() }}</p>
+          }
+
+          <div class="flex gap-3">
+            <button type="button" (click)="showAddModal.set(false)"
+              class="flex-1 py-2 border border-stone-200 text-stone-600 text-sm rounded-lg hover:bg-stone-50 transition-colors cursor-pointer"
+            >
+              Anulează
+            </button>
+            <button type="submit" [disabled]="addLoading()"
+              class="flex-1 py-2 bg-stone-800 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {{ addLoading() ? 'Se salvează...' : 'Salvează' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Modal Editare Pacient -->
+  @if (showEditModal()) {
+    <div class="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
+      <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-lg">
+        <h2 class="text-lg font-semibold text-stone-800 mb-4">Editare pacient</h2>
+
+        <form [formGroup]="editForm" (ngSubmit)="onEditPacient()">
+          <div class="mb-4">
+            <label class="block text-sm text-stone-600 mb-1">Nume</label>
+            <input formControlName="nume" type="text"
+              class="w-full px-3 py-2 rounded-lg border border-stone-200 focus:outline-none focus:border-amber-400 text-sm"
+            />
+          </div>
+          <div class="mb-4">
+            <label class="block text-sm text-stone-600 mb-1">Prenume</label>
+            <input formControlName="prenume" type="text"
+              class="w-full px-3 py-2 rounded-lg border border-stone-200 focus:outline-none focus:border-amber-400 text-sm"
+            />
+          </div>
+          <div class="mb-6">
+            <label class="block text-sm text-stone-600 mb-1">CNP</label>
+            <input formControlName="cnp" type="text" maxlength="13"
+              class="w-full px-3 py-2 rounded-lg border border-stone-200 focus:outline-none focus:border-amber-400 text-sm"
+            />
+          </div>
+
+          @if (editError()) {
+            <p class="text-sm text-red-500 mb-4">{{ editError() }}</p>
+          }
+
+          <div class="flex gap-3">
+            <button type="button" (click)="showEditModal.set(false)"
+              class="flex-1 py-2 border border-stone-200 text-stone-600 text-sm rounded-lg hover:bg-stone-50 transition-colors cursor-pointer"
+            >
+              Anulează
+            </button>
+            <button type="submit" [disabled]="editLoading()"
+              class="flex-1 py-2 bg-stone-800 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              {{ editLoading() ? 'Se salvează...' : 'Salvează' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Modal Confirmare Ștergere -->
+  @if (showDeleteConfirm()) {
+    <div class="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
+      <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-lg text-center">
+        <h2 class="text-lg font-semibold text-stone-800 mb-2">Șterge pacientul?</h2>
+        <p class="text-sm text-stone-400 mb-6">
+          Această acțiune este ireversibilă. Toate investigațiile asociate vor fi șterse.
+        </p>
+        <div class="flex gap-3">
+          <button (click)="showDeleteConfirm.set(false)"
+            class="flex-1 py-2 border border-stone-200 text-stone-600 text-sm rounded-lg hover:bg-stone-50 transition-colors cursor-pointer"
+          >
+            Anulează
+          </button>
+          <button (click)="onDeletePacient()"
+            class="flex-1 py-2 bg-amber-600 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors cursor-pointer"
+          >
+            Șterge definitiv
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+</div>

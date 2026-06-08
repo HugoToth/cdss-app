@@ -1,0 +1,144 @@
+<div class="max-w-5xl mx-auto p-6">
+
+  @if (loading()) {
+    <p class="text-sm text-stone-400 text-center py-12">Se încarcă...</p>
+  } @else if (pacient()) {
+
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-8">
+      <div>
+        <a routerLink="/dashboard" class="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-amber-700 transition-colors">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+          Înapoi la dashboard
+        </a>
+        <h1 class="text-2xl font-semibold text-stone-800 mt-2">
+          {{ pacient()!.nume }} {{ pacient()!.prenume }}
+        </h1>
+        <p class="text-sm text-stone-500 mt-1">
+          @if (pacient()!.sex && pacient()!.varsta !== null) {
+            {{ pacient()!.sex === 'M' ? 'Masculin' : 'Feminin' }}, {{ pacient()!.varsta }} ani
+          }
+          @if (pacient()!.cnp) {
+            <span class="mx-1 text-stone-400 text-base">·</span> CNP: {{ pacient()!.cnp }}
+          }
+        </p>
+      </div>
+      <a
+        [routerLink]="['/investigatie-noua', pacient()!.id]"
+        class="px-4 py-2 bg-stone-800 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition-colors"
+      >
+        + Investigație nouă
+      </a>
+    </div>
+
+    <!-- Istoric investigații -->
+    <h2 class="text-lg font-semibold text-stone-800 mb-4">Istoric investigații</h2>
+
+    @if (pacient()!.investigatii && pacient()!.investigatii!.length > 0) {
+      <div class="space-y-4">
+        @for (inv of pacient()!.investigatii!; track inv.id) {
+          <div class="bg-white rounded-xl border border-amber-200 p-5 last:mb-6">
+            <div class="flex items-start gap-4">
+              <!-- Thumbnail -->
+              <img
+                [src]="getImagineUrl(inv.imagine_cale)"
+                [alt]="'Investigație ' + inv.id"
+                class="w-20 h-20 rounded-lg object-cover border border-stone-100"
+              />
+              <div>
+                <div class="flex items-center gap-2 mb-1">
+                  <span
+                    [class]="isSuspect(inv.rezultat_ai)
+                      ? 'text-xs px-2 py-1 rounded-full bg-red-50 text-amber-600 font-medium'
+                      : 'text-xs px-2 py-1 rounded-full bg-green-50 text-green-600 font-medium'"
+                  >
+                    {{ getResultatLabel(inv.rezultat_ai) }}
+                  </span>
+                  <span class="text-sm text-stone-800 font-medium">
+                    {{ (inv.confidence * 100).toFixed(0) }}% încredere
+                  </span>
+                </div>
+                <p class="text-sm text-stone-600 mt-4">
+                  {{ inv.created_at | date:'dd.MM.yyyy, HH:mm' }}
+                  <span class="mx-1 text-stone-400 text-base">·</span>
+                  {{ inv.tip_analiza | titlecase }}
+                  <span class="mx-1 text-stone-400 text-base">·</span>
+                  {{ inv.model_folosit }}
+                </p>
+                <p class="text-xs text-stone-500 mt-1">
+                  Threshold: {{ inv.threshold }}
+                  <span class="mx-1 text-stone-400 text-sm">·</span>
+                  Inferență: {{ inv.inference_time_ms }} ms
+                </p>
+              </div>
+            </div>
+
+            <!-- Nota doctor -->
+            @if (inv.nota_doctor) {
+              <div class="mt-3 pt-3 border-t border-stone-100">
+                <p class="text-sm text-stone-600">
+                  <span class="font-medium">Notă doctor:</span> {{ inv.nota_doctor }}
+                </p>
+              </div>
+            }
+
+            <!-- Editare notă -->
+            @if (editingNota() === inv.id) {
+              <div class="mt-3 pt-3 border-t border-stone-100">
+                <textarea
+                  [value]="notaText()"
+                  (input)="onNotaInput($event)"
+                  rows="2"
+                  class="w-full px-3 py-2 rounded-lg border border-stone-200 focus:outline-none focus:border-amber-400 text-sm resize-none"
+                  placeholder="Adaugă observații clinice..."
+                ></textarea>
+                <div class="flex gap-2 mt-2">
+                  <button
+                    (click)="saveNota(inv.id)"
+                    class="px-3 py-1.5 bg-stone-800 text-white text-xs rounded-lg hover:bg-amber-700 transition-colors cursor-pointer"
+                  >
+                    Salvează
+                  </button>
+                  <button
+                    (click)="editingNota.set(null)"
+                    class="px-3 py-1.5 border border-stone-200 text-stone-500 text-xs rounded-lg hover:bg-stone-50 transition-colors cursor-pointer"
+                  >
+                    Anulează
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <div class="mt-3">
+                <button
+                  (click)="startEditNota(inv)"
+                  class="text-xs text-stone-400 hover:text-stone-600 transition-colors cursor-pointer"
+                >
+                  {{ inv.nota_doctor ? 'Editează nota' : '+ Adaugă notă doctor' }}
+                </button>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    } @else {
+      <div class="text-center py-12 bg-white rounded-xl border border-amber-100">
+        <p class="text-stone-400">Nicio investigație încă.</p>
+        <a
+          [routerLink]="['/investigatie-noua', pacient()!.id]"
+          class="inline-flex items-center gap-1.5 text-sm text-amber-600 hover:text-amber-700 mt-5"
+        >
+          Creează prima investigație
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </a>
+      </div>
+    }
+
+  } @else {
+    <p class="text-sm text-red-500 text-center py-12">Pacientul nu a fost găsit.</p>
+  }
+
+</div>
